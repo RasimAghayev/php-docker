@@ -62,7 +62,7 @@ services:
 
   # redis — cache
   cache:
-    image: redis:8.10@sha256:1f88291b4c57bdf249f02eb085a8669889b2d2954e91d4de5118a5da6b78dd53
+    image: redis:8.10@sha256:61b05b563092d4dcf03353c73d60e7a3b085c2807dff7491579b886e2f1b0b75
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 30s
