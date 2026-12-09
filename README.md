@@ -28,6 +28,17 @@ repo's own images, built and pushed by `.github/workflows/deploy.yaml`
 from `nginx/Dockerfile` and `php/Dockerfile` on every push to `main` —
 not third-party images. Image tags use the commit SHA (`github.sha`).
 
+## Security
+
+- Committed `.env` and `.env.local` files containing `MYSQL_PASSWORD=secret`
+  were removed and are now ignored via `.gitignore` (`.env`, `.env.local`,
+  `.env.*`). Never commit real secrets.
+- Rotate any credentials that were previously committed (MySQL password,
+  database user, Redis credentials).
+- Prefer Docker secrets / Docker Compose `secrets` or environment injection
+  at runtime instead of `.env` files for database credentials.
+
+
 ## Architecture style
 
 Single front controller (`app/public/index.php`) handles both `GET`
