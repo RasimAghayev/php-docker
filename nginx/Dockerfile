@@ -1,4 +1,4 @@
-FROM nginx:latest@sha256:6a3df739b6312289e87d70947d900669c1b3087474ece5814b9c01bbf2e6dde3
+FROM nginx:latest@sha256:de707b1306d43065f013aa76e07e2730dc380dd813e45cfd4d36a3cd54fc195d
 
 # NOTE: replace `sha256:placeholder` with the real digest from
 # `docker pull nginx:latest --quiet` before first build (Phase 5/6 pinning
