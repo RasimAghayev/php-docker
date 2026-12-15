@@ -2,7 +2,7 @@
 # Stages: base -> deps -> build -> test -> runtime
 
 # ---- base: pinned PHP runtime + extensions ----
-FROM php:8.5.11-fpm-alpine@sha256:placeholder AS base
+FROM php:8.6.0-fpm-alpine@sha256:04449e23e7c3dd2efab51369fae9c52a219567808b4134e434479f8b22b147ae AS base
 
 # NOTE: replace `sha256:placeholder` with the real digest from
 # `docker pull php:8.5.11-fpm-alpine --quiet` before first build.
@@ -35,7 +35,7 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 # ---- deps: Composer install (cache mount, layer before app copy) ----
 FROM base AS deps
 
-COPY --from=composer:2.10@sha256:placeholder /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11@sha256:faffbcaa22e8687143d4d26d474105f78a9ab13cd2835e3292b52d2768d75e50 /usr/bin/composer /usr/bin/composer
 
 # NOTE: composer digest placeholder — replace with real digest from
 # `docker pull composer:2.10 --quiet` before first build.

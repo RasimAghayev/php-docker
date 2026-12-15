@@ -1,0 +1,1 @@
+stages:   - validate validate:   stage: validate   image: alpine:3.25   script:     - test -f docker-compose.yaml || test -f docker-compose.yml     - echo CI_OK
