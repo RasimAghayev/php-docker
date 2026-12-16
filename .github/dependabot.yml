@@ -7,6 +7,7 @@ updates:
   - package-ecosystem: "github-actions"
     directories: ["/"]
     target-branch: "preview"
+    cooldown: { default-days: 7 }
     schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Asia/Baku" }
     labels: ["dependencies", "area:ci"]
     commit-message: { prefix: "ci", include: "scope" }
@@ -16,6 +17,7 @@ updates:
   - package-ecosystem: "composer"
     directories: ["/app"]
     target-branch: "preview"
+    cooldown: { default-days: 7 }
     schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Asia/Baku" }
     labels: ["dependencies"]
     commit-message: { prefix: "build", include: "scope" }
@@ -25,6 +27,7 @@ updates:
   - package-ecosystem: "docker"
     directories: ["/nginx","/php"]
     target-branch: "preview"
+    cooldown: { default-days: 7 }
     schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Asia/Baku" }
     labels: ["dependencies"]
     commit-message: { prefix: "build", include: "scope" }
@@ -34,6 +37,7 @@ updates:
   - package-ecosystem: "docker-compose"
     directories: ["/"]
     target-branch: "preview"
+    cooldown: { default-days: 7 }
     schedule: { interval: "weekly", day: "monday", time: "06:00", timezone: "Asia/Baku" }
     labels: ["dependencies"]
     commit-message: { prefix: "build", include: "scope" }
