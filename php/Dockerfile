@@ -1,13 +1,12 @@
 # php/Dockerfile — multi-stage per Docker standard (PROMPT.md §5)
-# Stages: base -> deps -> build -> test -> runtime
+# Stages: base -> deps -> build -> test -> app (runtime) -> app_dev
 
 # ---- base: pinned PHP runtime + extensions ----
-FROM php:8.5.11-fpm-alpine@sha256:placeholder AS base
+FROM php:8.6.0-fpm-alpine@sha256:04449e23e7c3dd2efab51369fae9c52a219567808b4134e434479f8b22b147ae AS base
 
-# NOTE: replace `sha256:placeholder` with the real digest from
-# `docker pull php:8.5.11-fpm-alpine --quiet` before first build.
-# Pinning by digest is required (Phase 5/6 standard); left as placeholder
-# because Docker is unavailable on this host for the digest lookup.
+# The official PHP image does not ship install-php-extensions; take it from its upstream image (pinned).
+COPY --from=mlocati/php-extension-installer:2.13.4@sha256:584fcc217b94a10187367552f6571cd8680ee4bf22bd752f1087a7d55e35e7de \
+     /usr/bin/install-php-extensions /usr/local/bin/install-php-extensions
 
 # System packages needed by the PHP extensions we install.
 RUN apk add --no-cache \
@@ -20,11 +19,12 @@ RUN apk add --no-cache \
     ;
 
 # PHP extensions: pdo pdo_mysql (required by App\Database\Connection),
-# intl/zip/apcu/opcache (carried from the original image), xdebug only in dev.
+# intl/zip/opcache (carried from the original image), xdebug only in dev.
+# apcu is not installed: the app never uses it and apcu does not compile against PHP 8.6 yet.
 RUN install-php-extensions \
         intl \
         zip \
-        apcu \
+        mbstring \
         opcache \
         pdo \
         pdo_mysql \
@@ -35,7 +35,7 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 # ---- deps: Composer install (cache mount, layer before app copy) ----
 FROM base AS deps
 
-COPY --from=composer:2.10@sha256:placeholder /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11@sha256:faffbcaa22e8687143d4d26d474105f78a9ab13cd2835e3292b52d2768d75e50 /usr/bin/composer /usr/bin/composer
 
 # NOTE: composer digest placeholder — replace with real digest from
 # `docker pull composer:2.10 --quiet` before first build.
@@ -43,7 +43,7 @@ COPY --from=composer:2.10@sha256:placeholder /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 
 # Copy only the manifest first to leverage Docker layer caching.
-COPY app/composer.json app/composer.json
+COPY app/composer.json ./composer.json
 
 # composer.lock is not tracked in this repo (deliberately deleted per history),
 # so composer install resolves fresh each build. Restoring composer.lock is a
@@ -70,8 +70,8 @@ RUN composer install --prefer-dist --no-scripts --no-progress --no-interaction;
 # Run the suite; `docker build --target test` fails if tests fail.
 RUN vendor/bin/phpunit --configuration phpunit.xml;
 
-# ---- runtime: slim production image, non-root ----
-FROM base AS runtime
+# ---- app (runtime): slim production image, non-root ----
+FROM base AS app
 
 WORKDIR /var/www/html
 
@@ -100,6 +100,10 @@ FROM app AS app_dev
 ENV XDEBUG_MODE=off
 COPY php/conf.d/xdebug.ini /usr/local/etc/php/conf.d/xdebug.ini
 
-RUN install-php-extensions xdebug; \
-    curl -sS https://get.symfony.com/cli/installer | bash; \
-    mv /root/.symfony*/bin/symfony /usr/local/bin/symfony
+# Installing tools needs root; the dev container drops back to www-data afterwards.
+USER root
+RUN apk add --no-cache curl \
+ && install-php-extensions xdebug \
+ && curl -sS https://get.symfony.com/cli/installer | bash \
+ && mv /root/.symfony*/bin/symfony /usr/local/bin/symfony
+USER www-data
