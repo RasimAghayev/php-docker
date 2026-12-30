@@ -73,19 +73,33 @@ a real cached translation.
 
 ## Tests
 
-PHPUnit 13.4 (`app/phpunit.xml`, schema `https://schema.phpunit.de/13.4/phpunit.xsd`):
+PHPUnit 13.5 (`app/phpunit.xml`), two suites:
 
-- `app/tests/LanguageTest.php` — `Language::TABLE` constant, `getId()`/`getName()`
-  reflection, private visibility.
-- `app/tests/TranslationCacheTest.php` — cache miss delegates to repository,
-  cache hit skips repository, independent keys, null translation cached
-  (Symfony `ArrayAdapter`, no Redis required).
-- `app/tests/TranslationLookupTest.php` — MySQL-backed integration test
-  against `TranslationRepository` (skips gracefully when no DB available).
+- `unit` (default, no services): `app/tests/Unit/` — models, `TranslationCache`
+  (Symfony `ArrayAdapter`, no Redis; cache hit/miss, per-language and per-phrase
+  keys, cached misses, phrases with PSR-6 reserved characters such as `:` `/` `@`),
+  and the `Connection` failure path (unreachable server, nothing leaked or cached).
+- `integration` (needs MySQL): `app/tests/Integration/` — `Connection` singleton,
+  PDO options, utf8mb4, wrong password (1045); `LanguageRepository::findAll()`;
+  `TranslationRepository` hits, misses (`null`), bound parameters; the cache over the
+  real repository. Each test class reloads `sql/docker-php.sql`. These tests never
+  skip: without a database they fail.
 
-Run with `composer run-phpunit` inside the app container.
+Run in Docker:
+
+- `composer test:unit` — unit suite (also what the image's `test` stage runs).
+- `composer test:all` — both suites; set `MYSQL_HOST`, `MYSQL_PORT`,
+  `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` to a disposable database.
 
 ## CI
+
+`.github/workflows/test.yml` (push and pull request to `test`, `preview`, `main`):
+
+- `phpunit`: PHP 8.5 with pcov and a MySQL 8.4 service; runs both suites with
+  coverage (Cobertura + JUnit artifact `coverage`).
+- `coverage-gate`: on pull requests into `test`, every changed line must be
+  covered (`diff-cover --fail-under=100`); on every run, total line coverage must
+  not drop below `.coverage-floor` (a ratchet: the floor only goes up).
 
 `.github/workflows/deploy.yaml` (triggered on push/PR to `main`):
 

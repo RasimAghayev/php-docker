@@ -128,3 +128,6 @@ app/vendor/
 
 # Docs build artifacts
 docs/.phpunit.cache/
+# PHPUnit cache and coverage reports (CI uploads them as artifacts)
+app/.phpunit.cache/
+app/coverage/

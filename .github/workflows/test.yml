@@ -1,0 +1,111 @@
+# PHPUnit (unit + MySQL integration) with coverage, then the coverage gate (owner decision 2026-12-30):
+#   - changed lines of a pull request: 100% covered (diff-cover against the PR base)
+#   - total line coverage: never below .coverage-floor (ratchet; the floor only goes up)
+# GR-12: versions verified 2026-12-30 — PHPUnit 13.5.7, pcov 1.0.12, MySQL 8.4.13 (LTS, matches docker-compose.yaml),
+# PHP 8.5 (matches php/Dockerfile), diff-cover 12.1.2, Python 3.15.
+name: test
+on:
+  push:
+    branches: [test, preview, main]
+  pull_request:
+    branches: [test, preview, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  phpunit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      mysql:
+        image: mysql:8.4.13@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+        env:
+          # Throwaway CI-only database; not a secret.
+          MYSQL_ROOT_PASSWORD: root-test-only
+          MYSQL_DATABASE: docker-php
+          MYSQL_USER: app
+          MYSQL_PASSWORD: app-test-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot-test-only --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.5"
+          extensions: pdo, pdo_mysql
+          coverage: pcov
+          tools: composer:v2
+      # No composer.lock is tracked yet (docs/TECHNICAL_DEBT.md), so dependencies resolve from composer.json.
+      - name: Install dependencies
+        run: composer update --no-interaction --no-progress --prefer-dist
+      - name: PHPUnit (unit + integration) with coverage
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: "3306"
+          MYSQL_DATABASE: docker-php
+          MYSQL_USER: app
+          MYSQL_PASSWORD: app-test-only
+        run: >-
+          vendor/bin/phpunit --testsuite unit,integration
+          --coverage-cobertura coverage/cobertura.xml --coverage-text --only-summary-for-coverage-text
+          --log-junit coverage/junit.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: app/coverage/
+          retention-days: 14
+          if-no-files-found: error
+
+  coverage-gate:
+    needs: phpunit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage
+          path: app/coverage
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install diff-cover
+        run: python -m pip install --disable-pip-version-check "diff-cover==12.1.2"
+      # Feature pull requests target test. Promotions (test -> preview -> main) check the floor only.
+      - name: Changed lines 100% covered (feature pull requests)
+        if: github.event_name == 'pull_request' && github.base_ref == 'test'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          diff-cover app/coverage/cobertura.xml --compare-branch="origin/${BASE_REF}" --fail-under=100 \
+            --format "markdown:diff-cover.md,html:diff-cover.html"
+          cat diff-cover.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Total coverage not below .coverage-floor
+        run: python3 .github/scripts/coverage_floor.py app/coverage/cobertura.xml .coverage-floor
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request' && github.base_ref == 'test'
+        with:
+          name: diff-cover
+          path: diff-cover.html
+          retention-days: 14
+          if-no-files-found: ignore

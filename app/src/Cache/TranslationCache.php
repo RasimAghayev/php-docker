@@ -3,14 +3,14 @@
 namespace App\Cache;
 
 use App\Repository\TranslationRepository;
-use Symfony\Component\Cache\Adapter\AbstractAdapter;
+use Symfony\Contracts\Cache\CacheInterface;
 
 class TranslationCache
 {
     private TranslationRepository $repository;
-    private AbstractAdapter $cache;
+    private CacheInterface $cache;
 
-    public function __construct(AbstractAdapter $cache, TranslationRepository $repository)
+    public function __construct(CacheInterface $cache, TranslationRepository $repository)
     {
         $this->cache = $cache;
         $this->repository = $repository;
@@ -18,10 +18,11 @@ class TranslationCache
 
     public function findForLanguage(int $languageId, string $phrase): ?string
     {
-        $key = sprintf("translation;%d;%s", $languageId, $phrase);
+        // PSR-6 reserves the characters {}()/\@: in keys, and user phrases may contain them.
+        // Hashing the phrase keeps every key valid and of fixed length.
+        $key = sprintf('translation.%d.%s', $languageId, hash('sha256', $phrase));
 
-        return $this->cache->get($key, function (\Symfony\Contracts\Cache\ItemInterface $item) use ($languageId, $phrase) {
-
+        return $this->cache->get($key, function () use ($languageId, $phrase): ?string {
             return $this->repository->findForLanguage($languageId, $phrase);
         });
     }
