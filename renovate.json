@@ -20,8 +20,8 @@
       "matchManagers": [
         "composer",
         "dockerfile",
-        "github-actions",
-        "npm"
+        "docker-compose",
+        "github-actions"
       ],
       "enabled": false
     }
