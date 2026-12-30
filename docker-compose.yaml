@@ -44,7 +44,7 @@ services:
 
   # mysql — database
   db:
-    image: mysql:8.4@sha256:placeholder
+    image: mysql:26.10@sha256:3819b2b23835c4a73c8b022fafc33c8095c0f81c929a8b7a84613d2fba6c52f5
     volumes:
       - mysqldata:/var/lib/mysql
     restart: always
@@ -62,7 +62,7 @@ services:
 
   # redis — cache
   cache:
-    image: redis:7.2@sha256:placeholder
+    image: redis:8.10@sha256:1f88291b4c57bdf249f02eb085a8669889b2d2954e91d4de5118a5da6b78dd53
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 30s
