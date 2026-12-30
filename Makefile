@@ -6,7 +6,7 @@ DEV_COMPOSE_FILE ?= docker-compose.dev.yaml
 APP_DIR ?= app
 
 # Port block reserved in projects/info/state/ports.md: 20140-20149
-# Map host 20140->80 (web), 20141->3306 (db), 20142->6379 (cache) when needed.
+# Map host 20140->8080 (web), 20141->3306 (db), 20142->6379 (cache) when needed.
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-22s\033[0m %s\n", $$1, $$2}'
