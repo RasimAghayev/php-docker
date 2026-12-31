@@ -3,14 +3,15 @@
 namespace App\Cache;
 
 use App\Repository\TranslationRepository;
-use Symfony\Component\Cache\Adapter\AbstractAdapter;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Component\Cache\Adapter\AdapterInterface;
 
 class TranslationCache
 {
     private TranslationRepository $repository;
-    private AbstractAdapter $cache;
+    private AdapterInterface $cache;
 
-    public function __construct(AbstractAdapter $cache, TranslationRepository $repository)
+    public function __construct(AdapterInterface $cache, TranslationRepository $repository)
     {
         $this->cache = $cache;
         $this->repository = $repository;
@@ -20,7 +21,9 @@ class TranslationCache
     {
         $key = sprintf("translation;%d;%s", $languageId, $phrase);
 
-        return $this->cache->get($key, function (\Symfony\Contracts\Cache\ItemInterface $item) use ($languageId, $phrase) {
+         // Callable type per AdapterInterface is \Psr\Cache\CacheItemInterface, but ArrayAdapter and most support Symfony\Contracts\Cache\ItemInterface as well. This works with all built-in adapters.
+         return $this->cache->get($key, function (\Symfony\Contracts\Cache\ItemInterface $item) use ($languageId, $phrase) {
+
 
             return $this->repository->findForLanguage($languageId, $phrase);
         });
